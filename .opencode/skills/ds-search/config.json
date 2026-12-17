@@ -1,0 +1,8 @@
+{
+  "profile_dir": "profile",
+  "profiles": {
+    "so360": "profile/so360",
+    "baidu": "profile/baidu",
+    "deepseek": "C:\\temp\\hb-test-isolated"
+  }
+}
