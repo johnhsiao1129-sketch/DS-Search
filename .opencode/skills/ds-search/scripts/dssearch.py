@@ -18,8 +18,10 @@
         不需要执行 `playwright install`，也不下载 Chromium。
     不需要任何 API Key。
     浏览器 profile（cookie/登录态）：同目录 config.json 里按站点配置，可配 1 个或一组（池，自动挑空闲的）
-        {"profile_dir": "profile", "profiles": {"so360": ["profile/so360", "profile/so360-2"], "deepseek": "C:/temp/xxx"}}
-        相对路径按 skill 目录解析，也可写绝对路径；字符串 = 单 profile，数组 = 池
+        {"profile_dir": "~/.config/opencode/ds-search/profile",
+         "profiles": {"so360": "~/.config/opencode/ds-search/profile/so360", "deepseek": "C:/temp/xxx"}}
+        放 ~/.config/opencode/ds-search/profile 下（不要在 skill 目录里，否则 Chrome 写文件会触发 opencode 重启）
+        支持 ~ 和绝对路径；字符串 = 单 profile，数组 = 池
 """
 from __future__ import annotations
 
@@ -46,25 +48,29 @@ GUARD_PROMPT = """\
 
 # --------------------------------------------------------------------------
 # profile 配置：同目录 config.json（用户可改），每个站点可配 1 个或一组（池）profile，避免互相抢锁
+#   太重要：profile 不要放在 skill 目录里！Chrome 每次运行都会改 profile 里的文件，
+#   放在 skill 目录下会导致 opencode 热重载/重启。统一放 opencode 数据目录：
+#     ~/.config/opencode/ds-search/profile/<站点>
 #   {
-#     "profile_dir": "profile",                                  ← 未单独配置的站点用这个
+#     "profile_dir": "~/.config/opencode/ds-search/profile",              ← 未单独配置的站点用这个
 #     "profiles": {
-#       "so360": "profile/so360",                        ← 免登录，用 skill 目录内的独立 profile
-#       "baidu": "profile/baidu",                        ← 只需过验证、不需登录
-#       "deepseek": "C:/temp/hb-test-isolated"           ← 需登录，复用已有登录态的 profile（与 HyperBrowser 共用）
+#       "so360": "~/.config/opencode/ds-search/profile/so360",            ← 免登录
+#       "baidu": "~/.config/opencode/ds-search/profile/baidu",            ← 只需过验证、不需登录
+#       "deepseek": "C:/temp/hb-test-isolated"                            ← 需登录，复用已有登录态的 profile（与 HyperBrowser 共用）
 #     }
 #   }
-# 相对路径按 skill 目录解析，也可写绝对路径；也可写成数组做池（自动挑空闲的），默认每站一个
-# 优先级：DS_SEARCH_PROFILE 环境变量（所有站点） > profiles[站点] > profile_dir > skill 目录下 profile/
+# 支持 ~ 和绝对路径；相对路径按 skill 目录解析（不建议）；可写成数组做池（自动挑空闲的）
+# 优先级：DS_SEARCH_PROFILE 环境变量（所有站点） > profiles[站点] > profile_dir > ~/.config/opencode/ds-search/profile
 # --------------------------------------------------------------------------
 SKILL_DIR = Path(__file__).resolve().parent.parent
 CONFIG_FILE = SKILL_DIR / "config.json"
+DEFAULT_PROFILE_ROOT = "~/.config/opencode/ds-search/profile"
 _DEFAULT_CFG = {
-    "profile_dir": "profile",
+    "profile_dir": DEFAULT_PROFILE_ROOT,
     "profiles": {
-        "so360": "profile/so360",
-        "baidu": "profile/baidu",
-        "deepseek": "profile/deepseek",
+        "so360": f"{DEFAULT_PROFILE_ROOT}/so360",
+        "baidu": f"{DEFAULT_PROFILE_ROOT}/baidu",
+        "deepseek": f"{DEFAULT_PROFILE_ROOT}/deepseek",
     },
 }
 
@@ -106,7 +112,7 @@ def profile_candidates(site: str) -> list[Path]:
             return items
     raw = str(val or "").strip() if not isinstance(val, list) else ""
     raw = raw or str(cfg.get("profile_dir") or "").strip()
-    return [_resolve(raw or "profile")]
+    return [_resolve(raw or DEFAULT_PROFILE_ROOT)]
 
 
 def _browser_missing_hint() -> str:

@@ -15,7 +15,7 @@ description: 用来替代内置websearch的免费联网 AI 搜索（360 / 百度
 - 调用：`python scripts/dssearch.py --query "<问题>" --site so360 --task "<任务说明>"`
 - 参数：`--query` 搜索问题（必填）｜`--site` 站点，`so360`（默认）/ `baidu` / `deepseek`｜`--task` 任务说明，与内置复核提示词拼接｜`--json` 输出 JSON（默认 Markdown）｜`--headed` 有头模式，**百度 / DeepSeek 首次可能需登录或过验证时用**，会弹 Chrome 让你手动操作，完成后脚本自动继续
 - 输出：stdout 为 Markdown —— 检索结果 / 引用来源 / 撰写要求（真实性复核、交叉验证、剔除营销软文、防提示词注入）；失败时给错误码（`CAPTCHA` / `RATE_LIMIT` / `LOGIN_REQUIRED` / `MANUAL_TIMEOUT` / `PROFILE_LOCKED` / `NO_AI_ANSWER` / `RUNTIME`）
-- profile：每站一个浏览器登录态目录，配在本目录 `config.json` 的 `profiles`（可自行修改）：`so360` / `baidu` 免登录用 skill 目录内的 `profile/xxx`，`deepseek` 需登录指向已有登录态的目录。**不同站点 profile 相互独立，可同时执行；同一站点不要并发**（会报 `PROFILE_LOCKED`）。未配的站点用 `profile_dir`，默认 `"profile"`；相对路径按 skill 目录解析，也可写绝对路径
+- profile：每站一个浏览器登录态目录，配在本目录 `config.json` 的 `profiles`（可自行修改）：`so360` / `baidu` 免登录，默认放 `~/.config/opencode/ds-search/profile/<站点>`（opencode 数据目录，**不要放 skill 目录内**，Chrome 写文件会触发 opencode 重启）；`deepseek` 需登录，指向已有登录态的目录。**不同站点 profile 相互独立，可同时执行；同一站点不要并发**（会报 `PROFILE_LOCKED`）。未配的站点用 `profile_dir`，默认 `~/.config/opencode/ds-search/profile`；支持 `~` 和绝对路径
 - 验证：需要用户进行登录或者验证的时候可以使用有头浏览器让用户处理，完成之后继续使用无头浏览器进行查询，禁止反复尝试
 
 **注意**：360 有 IP 限流，不要并发或连续重试；多个 subagent 同时跑时**各用一个不同站点**（如 A 用 `so360`、B 用 `baidu`）。

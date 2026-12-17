@@ -1,8 +1,8 @@
 {
-  "profile_dir": "profile",
+  "profile_dir": "~/.config/opencode/ds-search/profile",
   "profiles": {
-    "so360": "profile/so360",
-    "baidu": "profile/baidu",
+    "so360": "~/.config/opencode/ds-search/profile/so360",
+    "baidu": "~/.config/opencode/ds-search/profile/baidu",
     "deepseek": "C:\\temp\\hb-test-isolated"
   }
 }
