@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python
+#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """dssearch.py — 免费 AI 搜索（网页版），输出「AI 答案 + 引用来源 + 内置复核提示词」。
 
@@ -195,7 +195,7 @@ def _pids_using(profile_dir: Path, procs: list[tuple[int, str]]) -> list[int]:
     return hits
 
 
-async def _open_agent(headless: bool = True, site: str = "so360"):
+async def _open_agent(headless: bool = False, site: str = "so360"):
     """按站点候选 profile 池挑第一个空闲的启动；全忙则抛 ProfileLocked。"""
     cands = profile_candidates(site)
     procs = _chrome_procs()
@@ -525,7 +525,7 @@ def _fail_from(data: dict, site_label: str) -> dict:
                 "hint": "该站点可能未登录 / 未进入 AI 模式；改用 --site so360 或 --site deepseek",
             },
         }
-    hint = "抽取规则未知或页面改版，可用 --headed 打开看页面结构；诊断：" + json.dumps(
+    hint = "抽取规则未知或页面改版，可看弹出的有头浏览器页面结构；诊断：" + json.dumps(
         {k: diag.get(k) for k in ("title", "url", "bodyLen", "topCands")}, ensure_ascii=False
     )
     return {
@@ -571,7 +571,7 @@ _JS_EXTRACT_BAIDU = r"""
 """
 
 
-async def search_baidu(agent, query: str, headless: bool = True) -> dict:
+async def search_baidu(agent, query: str, headless: bool = False) -> dict:
     from urllib.parse import quote
 
     await agent.navigate(SITES["baidu"]["url"].format(q=quote(query)))
@@ -580,7 +580,7 @@ async def search_baidu(agent, query: str, headless: bool = True) -> dict:
     if blocked:
         if headless:
             return {"ok": False, "error": {"code": blocked.split(":")[0], "message": blocked,
-                                          "hint": "百度需要人工过滑块：加 --headed 手动完成后 profile 会记住"}}
+                                          "hint": "百度需要人工过滑块：会在有头浏览器里等你手动完成，完成后 profile 会记住"}}
         if not await _wait_manual(page, "百度"):
             return {"ok": False, "error": {"code": "MANUAL_TIMEOUT", "message": "等待人工验证超时（5 分钟）"}}
         await agent.navigate(SITES["baidu"]["url"].format(q=quote(query)))
@@ -626,7 +626,7 @@ _JS_DS_WEB_SEARCH = r"""
 """
 
 
-async def search_deepseek(agent, query: str, headless: bool = True) -> dict:
+async def search_deepseek(agent, query: str, headless: bool = False) -> dict:
     await agent.navigate(SITES["deepseek"]["url"])
     page = agent.page
     await asyncio.sleep(3)
@@ -634,13 +634,13 @@ async def search_deepseek(agent, query: str, headless: bool = True) -> dict:
     if blocked:
         if headless:
             return {"ok": False, "error": {"code": blocked.split(":")[0], "message": blocked,
-                                          "hint": "DeepSeek 需要登录：加 --headed 手动登录，profile 会保存"}}
+                                          "hint": "DeepSeek 需要登录：会在有头浏览器里等你手动登录，profile 会保存"}}
         if not await _wait_manual(page, "DeepSeek"):
             return {"ok": False, "error": {"code": "MANUAL_TIMEOUT", "message": "等待人工登录超时（5 分钟）"}}
     # 未登录时输入框不存在 → 有头模式下等用户登录
     if not (await page.evaluate("() => [...document.querySelectorAll('textarea')].some(e => e.offsetParent !== null)")):
         if headless:
-            return {"ok": False, "error": {"code": "LOGIN_REQUIRED", "message": "DeepSeek 未登录", "hint": "加 --headed 手动登录"}}
+            return {"ok": False, "error": {"code": "LOGIN_REQUIRED", "message": "DeepSeek 未登录", "hint": "会在有头浏览器里等你手动登录"}}
         if not await _wait_manual_login(page):
             return {"ok": False, "error": {"code": "MANUAL_TIMEOUT", "message": "等待人工登录超时（5 分钟）"}}
     ws = await page.evaluate(_JS_DS_WEB_SEARCH)
@@ -651,7 +651,7 @@ async def search_deepseek(agent, query: str, headless: bool = True) -> dict:
         diag = await page.evaluate(_JS_EXTRACT_GENERIC)
         return {"ok": False, "error": {"code": "LOGIN_REQUIRED",
                                        "message": "DeepSeek 输入框未找到（未登录或页面改版）",
-                                       "hint": "加 --headed 手动登录后重试",
+                                       "hint": "会在有头浏览器里等你手动登录后继续",
                                        "body_head": (diag.get("diag") or {}).get("bodyHead", "")}}
     await page.keyboard.press("Enter")
     # DS 回答通常要 10–40 秒
@@ -771,7 +771,7 @@ def render_markdown(result: dict, query: str, task: str) -> str:
     return "\n".join(lines)
 
 
-async def run(query: str, site: str, task: str, headless: bool = True) -> dict:
+async def run(query: str, site: str, task: str, headless: bool = False) -> dict:
     t0 = time.time()
     agent = None
     try:
@@ -804,10 +804,9 @@ def main() -> int:
     ap.add_argument("--site", default="so360", choices=sorted(SITES.keys()), help="搜索站点（默认 so360）")
     ap.add_argument("--task", default="", help="子代理下发的任务提示词，会与脚本内置复核提示词拼接")
     ap.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown")
-    ap.add_argument("--headed", action="store_true", help="有头模式：需要人工过滑块/登录时用（默认无头）")
     args = ap.parse_args()
 
-    result = asyncio.run(run(args.query, args.site, args.task, headless=not args.headed))
+    result = asyncio.run(run(args.query, args.site, args.task))
 
     if args.json:
         payload = {
